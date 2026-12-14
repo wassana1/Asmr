@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>เพลย์ลิสต์ช่วงคลิป</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#141733">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f1f8;--panel:#fff;--ink:#1c1b2e;--mute:#6a6784;--line:#dedbea;--accent:#b8860b;--accent-ink:#fff;--on:#efe6c8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141733;--panel:#1d2147;--ink:#e9e7f7;--mute:#9b98c0;--line:#2f3464;--accent:#f0cf7a;--accent-ink:#1a1535;--on:#2a2a55}}
+:root[data-theme="dark"]{--bg:#141733;--panel:#1d2147;--ink:#e9e7f7;--mute:#9b98c0;--line:#2f3464;--accent:#f0cf7a;--accent-ink:#1a1535;--on:#2a2a55}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Thai",system-ui,-apple-system,"Noto Sans Thai",sans-serif;line-height:1.6;font-size:16px}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:1.35rem;margin:4px 0 2px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 14px;font-size:.9rem}
+.player{aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;position:relative}
+.player iframe{width:100%;height:100%;border:0;display:block}
+.ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a88aa;text-align:center;padding:16px;font-size:.9rem}
+.now{margin:10px 2px;font-weight:500;min-height:1.6em}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grow{flex:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
+.card h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+input,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.f{display:grid;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:.85rem;color:var(--mute);display:block;margin-bottom:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:6px;padding:8px 6px;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li.on{background:var(--on);border-radius:10px}
+li .t{flex:1;text-align:left;background:none;border:0;padding:6px;min-height:44px}
+li .t b{display:block;font-weight:500}
+li .t span{color:var(--mute);font-size:.85rem}
+li button{padding:6px 10px;min-height:40px}
+.empty{color:var(--mute);margin:0}
+.note{color:var(--mute);font-size:.85rem;margin:10px 2px 0}
+#dim{position:fixed;inset:0;background:#000;z-index:50;display:none;align-items:flex-end;justify-content:center;padding:24px;color:#2a2a2a;font-size:.8rem;user-select:none;-webkit-user-select:none}
+#dim.show{display:flex}
+</style>
+</head>
+<body>
+<main>
+<h1>เพลย์ลิสต์ช่วงคลิป</h1>
+<p class="sub">เก็บเฉพาะช่วงที่อยากฟัง แล้วเล่นต่อกันวนไปเรื่อยๆ</p>
+
+<div class="player">
+<div class="ph" id="ph">เพิ่มคลิปด้านล่าง แล้วกดเล่น</div>
+<iframe id="yt" title="เครื่องเล่น YouTube" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
+</div>
+<div class="now" id="now"></div>
+<div class="row">
+<button id="prev" aria-label="คลิปก่อนหน้า">ก่อนหน้า</button>
+<button id="play" class="main grow">เล่น</button>
+<button id="next" aria-label="คลิปถัดไป">ถัดไป</button>
+</div>
+<div class="row" style="margin-top:8px">
+<button id="sleep" class="grow">เข้าโหมดนอน (จอดำ)</button>
+<select id="stopAt" style="width:auto" aria-label="ตั้งเวลาหยุด">
+<option value="0">ไม่ตั้งเวลาหยุด</option>
+<option value="30">หยุดใน 30 นาที</option>
+<option value="60">หยุดใน 1 ชม.</option>
+<option value="90">หยุดใน 1.5 ชม.</option>
+<option value="120">หยุดใน 2 ชม.</option>
+</select>
+</div>
+<p class="note">เบราว์เซอร์มักหยุดเสียงเมื่อจอดับจริง โหมดนอนจึงแค่ทำจอเป็นสีดำและกันจอดับ แตะสองครั้งที่จอเพื่อออก</p>
+
+<section class="card">
+<h2>เพิ่มช่วงคลิป</h2>
+<div class="f">
+<div><label for="url">ลิงก์ YouTube</label><input id="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/..."></div>
+<button id="paste" type="button">วางลิงก์จากคลิปบอร์ด</button>
+<div><label for="nm">ชื่อ (ไม่ใส่ก็ได้)</label><input id="nm" autocomplete="off" placeholder="เช่น ASMR ภาษาไทย ช่วงกระซิบ"></div>
+<div class="two">
+<div><label for="st">เริ่มที่</label><input id="st" autocomplete="off" placeholder="4:00"></div>
+<div><label for="en">จบที่ (เว้นว่าง = จนจบคลิป)</label><input id="en" autocomplete="off" placeholder="10:00"></div>
+</div>
+<button id="add" class="main">เพิ่มเข้าเพลย์ลิสต์</button>
+<div id="err" class="note" role="alert" style="margin:0"></div>
+</div>
+</section>
+
+<section class="card">
+<h2>เพลย์ลิสต์</h2>
+<ul id="list"></ul>
+<p class="empty" id="empty">ยังไม่มีคลิป ใส่ลิงก์กับช่วงเวลาด้านบนได้เลย</p>
+</section>
+</main>
+<div id="dim" aria-label="โหมดนอน">แตะสองครั้งเพื่อออกจากโหมดนอน</div>
+
+<script>
+(function(){
+var KEY='seg-playlist-v1',YT='https://www.youtube.com';
+var $=function(i){return document.getElementById(i)};
+var list=[],cur=-1,tok=0,paused=false,fb=null,hint=null,stopT=null,lock=null,n=0;
+var fr=$('yt');
+
+function load(){try{var v=localStorage.getItem(KEY);if(v)list=JSON.parse(v)||[]}catch(e){list=[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}}
+function fmt(s){s=Math.floor(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60,p=function(x){return x<10?'0'+x:''+x};return h?h+':'+p(m)+':'+p(r):m+':'+p(r)}
+function toSec(t){t=(t||'').replace(/[๐-๙]/g,function(c){return c.charCodeAt(0)-3664}).trim();if(!t)return null;var p=t.match(/\d+/g);if(!p||p.length>3)return NaN;return p.reduce(function(a,x){return a*60+ +x},0)}
+function vid(u){var m=u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
+function range(it){return fmt(it.s)+' - '+(it.e?fmt(it.e):'จบคลิป')}
+
+function render(){
+var ul=$('list');ul.innerHTML='';
+list.forEach(function(it,i){
+var li=document.createElement('li');if(i===cur)li.className='on';
+var b=document.createElement('button');b.className='t';b.innerHTML='<b></b><span></span>';
+b.firstChild.textContent=it.n||('คลิป '+(i+1));b.lastChild.textContent=range(it);
+b.onclick=function(){play(i)};li.appendChild(b);
+[['▲',-1,'เลื่อนขึ้น'],['▼',1,'เลื่อนลง']].forEach(function(a){
+var x=document.createElement('button');x.textContent=a[0];x.setAttribute('aria-label',a[2]);
+x.onclick=function(){move(i,a[1])};li.appendChild(x)});
+var d=document.createElement('button');d.textContent='ลบ';d.onclick=function(){del(i)};li.appendChild(d);
+ul.appendChild(li)});
+$('empty').style.display=list.length?'none':'block';
+var it=list[cur];$('now').textContent=it?('กำลังเล่น: '+(it.n||('คลิป '+(cur+1)))+' ('+range(it)+')'):'';
+}
+function move(i,d){var j=i+d;if(j<0||j>=list.length)return;var t=list[i];list[i]=list[j];list[j]=t;if(cur===i)cur=j;else if(cur===j)cur=i;save();render()}
+function del(i){list.splice(i,1);if(i<cur)cur--;else if(i===cur){cur=-1;stopPlayer()}save();render()}
+
+function stopPlayer(){clearTimeout(fb);clearTimeout(hint);tok++;fr.hidden=true;fr.removeAttribute('src');$('ph').style.display='flex';$('play').textContent='เล่น'}
+function post(o){try{fr.contentWindow.postMessage(JSON.stringify(o),YT)}catch(e){}}
+function listen(my){[0,600,1500,3000].forEach(function(ms){setTimeout(function(){if(my===tok)post({event:'listening',id:1,channel:'widget'})},ms)})}
+
+function play(i){
+if(!list.length)return;
+cur=(i+list.length)%list.length;var it=list[cur];tok++;var my=tok;paused=false;
+clearTimeout(fb);clearTimeout(hint);
+var q='start='+it.s+(it.e?'&end='+it.e:'')+'&autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&r='+(++n);
+fr.hidden=false;$('ph').style.display='none';
+fr.onload=function(){listen(my)};
+fr.src=YT+'/embed/'+it.id+'?'+q;
+if(it.e)fb=setTimeout(function(){if(my===tok)play(cur+1)},(it.e-it.s+8)*1000);
+hint=setTimeout(function(){if(my===tok)$('now').textContent='ยังไม่เห็นภาพ? หน้านี้อาจฝัง YouTube ไม่ได้ ลองเปิดในเบราว์เซอร์อื่น'},9000);
+$('play').textContent='หยุดชั่วคราว';render();
+}
+function togglePause(){
+if(cur<0){play(0);return}
+paused=!paused;post({event:'command',func:paused?'pauseVideo':'playVideo',args:''});
+if(paused)clearTimeout(fb);
+$('play').textContent=paused?'เล่นต่อ':'หยุดชั่วคราว';
+}
+window.addEventListener('message',function(e){
+if(e.origin!==YT)return;var d;try{d=JSON.parse(e.data)}catch(x){return}
+var s=d.event==='onStateChange'?d.info:(d.info&&d.info.playerState);
+if(s===undefined||s===null)return;
+clearTimeout(hint);
+if(s===0)play(cur+1);
+});
+
+$('play').onclick=togglePause;
+$('next').onclick=function(){if(list.length)play(cur+1)};
+$('prev').onclick=function(){if(list.length)play(cur-1)};
+
+$('add').onclick=function(){
+var u=$('url').value.trim(),id=vid(u),e=$('err');e.textContent='';
+if(!id){e.textContent='ไม่พบรหัสวิดีโอในลิงก์นี้ ลองคัดลอกลิงก์จากปุ่มแชร์';return}
+var s=toSec($('st').value),en=toSec($('en').value);
+if(s===null){var t=u.match(/[?&]t=(\d+)/);s=t?+t[1]:0}
+if(isNaN(s)||isNaN(en)){e.textContent='ใส่เวลาแบบ 4:00 หรือ 1:02:30';return}
+if(en!==null&&en<=s){e.textContent='เวลาจบต้องมากกว่าเวลาเริ่ม';return}
+list.push({id:id,n:$('nm').value.trim(),s:s,e:en||0});save();
+$('url').value='';$('nm').value='';$('st').value='';$('en').value='';render();
+};
+
+$('stopAt').onchange=function(){
+clearTimeout(stopT);var m=+this.value;
+if(m)stopT=setTimeout(function(){stopPlayer();cur=-1;render();undim()},m*60000);
+};
+
+function wl(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){lock=l}).catch(function(){})}catch(e){}}
+function dim(){$('dim').classList.add('show');wl()}
+function undim(){$('dim').classList.remove('show');try{if(lock)lock.release()}catch(e){}lock=null}
+$('sleep').onclick=dim;
+var lastTap=0;
+$('dim').addEventListener('click',function(){var t=Date.now();if(t-lastTap<450)undim();lastTap=t});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&$('dim').classList.contains('show'))wl()});
+
+function fillFrom(text,title){
+var m=(text||'').match(/https?:\/\/\S+/);var u=m?m[0]:(text||'').trim();
+if(!vid(u)){$('err').textContent='ไม่พบลิงก์ YouTube';return false}
+$('url').value=u;
+if(title&&!$('nm').value)$('nm').value=title;
+var t=u.match(/[?&]t=(\d+)/);if(t)$('st').value=fmt(+t[1]);
+$('err').textContent='ได้ลิงก์แล้ว ใส่เวลาเริ่ม/จบ แล้วกดเพิ่ม';
+try{$('url').scrollIntoView({block:'center'})}catch(e){}
+$(t?'en':'st').focus();return true}
+$('paste').onclick=function(){
+if(!navigator.clipboard||!navigator.clipboard.readText){$('err').textContent='อ่านคลิปบอร์ดไม่ได้ วางลิงก์ในช่องเอง';return}
+navigator.clipboard.readText().then(function(t){fillFrom(t,'')}).catch(function(){$('err').textContent='ไม่ได้รับอนุญาตให้อ่านคลิปบอร์ด วางลิงก์ในช่องเอง'})};
+(function(){
+var p=new URLSearchParams(location.search);
+var tx=(p.get('url')||'')+' '+(p.get('text')||'');
+if(!tx.trim())return;
+var ti=p.get('title')||(p.get('text')||'').replace(/https?:\/\/\S+/g,'').trim();
+fillFrom(tx,ti);
+try{history.replaceState(null,'',location.pathname)}catch(e){}
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+load();render();
+})();
+</script>
+</body>
+</html>
