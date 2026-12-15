@@ -5,6 +5,7 @@ var W=$('watch'),fr=$('yt');
 var list=[],cur=-1,tok=0,paused=false,fb=null,hint=null,stopT=null,lock=null,n=0,editing=false,ti=0,TM=[0,30,60,90,120],mode='pl',mk=null,curT=0,tt=null,cat=0,RC={},ty=null;
 var CATS=[['ยอดนิยม',''],['ASMR','ASMR'],['ASMR ภาษาไทย','ASMR ภาษาไทย'],['เพลง','เพลง'],['เกม','เกม']];
 var nf=new Intl.NumberFormat('th-TH',{notation:'compact'});
+var HK='yt-hist',S={q:'',d:0,o:'relevance',l:''};
 var PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 function load(){try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){list=[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}}
@@ -19,18 +20,18 @@ function ftitle(id,cb){fetch(YT+'/oembed?format=json&url='+encodeURIComponent(YT
 
 function api(p,q){return fetch(GA+p+'?'+q+'&key='+encodeURIComponent(getKey())).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error.message||'API error');return d})}
 function vmap(i){var sn=i.snippet,st=i.statistics||{};return{id:i.id,t:sn.title,c:sn.channelTitle,v:st.viewCount?'ดู '+nf.format(+st.viewCount)+' ครั้ง':'',d:i.contentDetails?iso(i.contentDetails.duration):0,p:rel(sn.publishedAt)}}
-function searchV(q,k){return api('search','part=snippet&type=video&maxResults='+k+'&q='+encodeURIComponent(q)).then(function(d){var ids=(d.items||[]).map(function(i){return i.id.videoId}).filter(Boolean);if(!ids.length)return[];return api('videos','part=snippet,contentDetails,statistics&id='+ids.join(',')).then(function(x){return x.items.map(vmap)})})}
+function searchV(q,k,o){o=o||{};var p='part=snippet&type=video&maxResults='+k+'&q='+encodeURIComponent(q)+(o.o&&o.o!=='relevance'?'&order='+o.o:'')+(o.d?'&publishedAfter='+encodeURIComponent(new Date(Date.now()-o.d*864e5).toISOString()):'')+(o.l?'&videoDuration='+o.l:'');return api('search',p).then(function(d){var ids=(d.items||[]).map(function(i){return i.id.videoId}).filter(Boolean);if(!ids.length)return[];return api('videos','part=snippet,contentDetails,statistics&id='+ids.join(',')).then(function(x){return x.items.map(vmap)})})}
 function trending(){return api('videos','part=snippet,contentDetails,statistics&chart=mostPopular&regionCode=TH&maxResults=20').then(function(d){return d.items.map(vmap)})}
 function cards(box,items,skip){
 box.innerHTML='';
 items.forEach(function(v){if(v.id===skip)return;
 var b=document.createElement('button');b.className='cd';
-b.innerHTML='<span class="cth"><img loading="lazy" alt=""><i></i></span><span class="cm"><b></b><small></small></span>';
+b.innerHTML='<span class="cth"><img loading="lazy" alt=""><i></i><em class="bd" hidden></em></span><span class="cm"><b></b><small></small></span>';
 b.querySelector('img').src='https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg';
 var i=b.querySelector('i');i.textContent=v.d?fmt(v.d):'';i.hidden=!v.d;
 b.querySelector('b').textContent=v.t;
 b.querySelector('small').textContent=[v.c,v.v,v.p].filter(Boolean).join(' · ');
-b.onclick=function(){openMark(v.id,v.t,0)};box.appendChild(b)})}
+b.onclick=function(){openMark(v.id,v.t,0)};b.dataset.id=v.id;box.appendChild(b)});badges()}
 
 function tab(t){$('home').hidden=t!=='home';$('plv').hidden=t!=='pl';$('nh').className=t==='home'?'on':'';$('np').className=t==='pl'?'on':'';window.scrollTo(0,0)}
 function homeMsg(m,k){$('hm').textContent=m;$('hk').hidden=!k}
@@ -39,12 +40,12 @@ if(!getKey()){homeMsg('ใส่ API key เพื่อใช้หน้าแ
 homeMsg('กำลังโหลด...',false);
 fn().then(function(items){homeMsg(items.length?label:'ไม่พบผลลัพธ์',false);cards($('feed'),items)}).catch(function(e){homeMsg('โหลดไม่ได้: '+e.message,false)})}
 function catsRender(){var c=$('cats');c.innerHTML='';CATS.forEach(function(x,i){var b=document.createElement('button');b.className=i===cat?'chip on':'chip';b.textContent=x[0];b.onclick=function(){setCat(i)};c.appendChild(b)})}
-function setCat(i){cat=i;catsRender();loadFeed(function(){return i?searchV(CATS[i][1],20):trending()},CATS[i][0])}
+function setCat(i){cat=i;catsRender();$('ft').hidden=true;$('fl').hidden=true;loadFeed(function(){return i?searchV(CATS[i][1],20):trending()},CATS[i][0])}
 
 function ico(){var h=paused?PLAY:PAUSE;$('play').innerHTML=h;$('mnp').innerHTML=h}
 function head(){
 var t,m;
-if(mode==='mark'&&mk){t=mk.title||'กำลังโหลดชื่อคลิป...';m=mk.info||'เลือกช่วงที่อยากเก็บ'}
+if(mode==='mark'&&mk){t=mk.title||'กำลังโหลดชื่อคลิป...';m=(mk.info||'เลือกช่วงที่อยากเก็บ')+savedTxt(mk.id)}
 else{var it=list[cur];t=it?(it.n||'คลิป '+(cur+1)):'';m=it?('คลิปที่ '+(cur+1)+' จาก '+list.length+' · '+rng(it)):''}
 $('title').textContent=t;$('meta').textContent=m;$('mnt').textContent=t;ico()}
 function btn(cls,html,label,fn){var b=document.createElement('button');b.className=cls;b.innerHTML=html;b.setAttribute('aria-label',label);b.onclick=fn;return b}
@@ -68,7 +69,7 @@ function render(){
 fill($('list'),true);fill($('ql'),false);
 $('empty').style.display=list.length?'none':'block';
 $('cnt').textContent='เพลย์ลิสต์ · '+list.length+' คลิป';
-$('edit').textContent=editing?'เสร็จ':'แก้ไข';head()}
+$('edit').textContent=editing?'เสร็จ':'แก้ไข';head();badges()}
 function move(i,d){var j=i+d;if(j<0||j>=list.length)return;var t=list[i];list[i]=list[j];list[j]=t;if(cur===i)cur=j;else if(cur===j)cur=i;save();render()}
 function del(i){list.splice(i,1);save();if(i===cur){closeWatch();return}if(i<cur)cur--;render()}
 
@@ -188,11 +189,11 @@ $('mkd').onclick=closeWatch;
 Array.prototype.forEach.call(document.querySelectorAll('[data-d]'),function(b){b.onclick=function(){var t=Math.max(0,curT+(+b.dataset.d));post({event:'command',func:'seekTo',args:[t,true]});curT=t;$('now').textContent=fmt(t)}});
 
 function go(){
-var q=$('q').value.trim();if(!q)return;
+var q=$('q').value.trim();if(!q)return;sg.hidden=true;
 var m=q.match(/https?:\/\/\S+/);
 if(m&&vid(m[0])){var t=m[0].match(/[?&]t=(\d+)/);$('q').value='';openMark(vid(m[0]),'',t?+t[1]:0);return}
 if(!getKey()){window.open(YT+'/results?search_query='+encodeURIComponent(q),'_blank');toast('ค้นใน YouTube แล้วกดแชร์ → เลือกแอปนี้');return}
-tab('home');cat=-1;catsRender();loadFeed(function(){return searchV(q,20)},'ผลการค้นหา: '+q)}
+addHist(q);$('q').blur();S={q:q,d:0,o:'relevance',l:''};runSearch()}
 $('sb').onclick=go;
 $('q').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
 $('nh').onclick=function(){tab('home')};
@@ -216,6 +217,52 @@ var lastTap=0;
 $('dim').addEventListener('click',function(){var t=Date.now();if(t-lastTap<450)undim();lastTap=t});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&$('dim').classList.contains('show'))wl()});
 
+
+var st=document.createElement('style');
+st.textContent='.bd{position:absolute;left:8px;top:8px;background:#2ba640;color:#fff;font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:12px}#sg{position:absolute;left:12px;right:12px;top:100%;background:var(--sf);border-radius:12px;z-index:30;max-height:55vh;overflow:auto;box-shadow:0 8px 24px #000a;padding:4px 0}.sgr{display:flex;align-items:center}.sgt{flex:1;min-width:0;padding:12px 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sgx{padding:12px 16px;color:var(--mu)}#ft{margin-left:4px}';
+document.head.appendChild(st);
+function savedTxt(id){var c=list.filter(function(x){return x.id===id}).length;return c?' · ✓ บันทึกแล้ว '+c+' ช่วง':''}
+function badges(){Array.prototype.forEach.call(document.querySelectorAll('.cd'),function(b){var c=list.filter(function(x){return x.id===b.dataset.id}).length,e=b.querySelector('.bd');e.hidden=!c;e.textContent='✓ บันทึกแล้ว'+(c>1?' '+c+' ช่วง':'')})}
+
+var ft=document.createElement('button');ft.id='ft';ft.className='lnk';ft.hidden=true;ft.textContent='ตัวกรอง';
+var fl=document.createElement('div');fl.id='fl';fl.className='pad';fl.hidden=true;
+$('hm').after(ft);ft.after(fl);
+var DT=[['ทั้งหมด',0],['วันนี้',1],['7 วัน',7],['1 เดือน',30],['3 เดือน',90],['1 ปี',365]],OD=[['ความเกี่ยวข้อง','relevance'],['ใหม่ล่าสุด','date'],['ยอดดูมากสุด','viewCount']],LN=[['ทุกความยาว',''],['ยาว (20 นาที+)','long'],['สั้น (ไม่เกิน 4 นาที)','short']];
+function grp(label,opts,key){
+var h=document.createElement('div');h.className='mu';h.textContent=label;fl.appendChild(h);
+var r=document.createElement('div');r.className='chips';r.style.padding='4px 0 8px';
+opts.forEach(function(o){var b=document.createElement('button');b.className=S[key]===o[1]?'chip on':'chip';b.textContent=o[0];b.onclick=function(){S[key]=o[1];runSearch()};r.appendChild(b)});
+fl.appendChild(r)}
+function flRender(){fl.innerHTML='';grp('อัปโหลดเมื่อ',DT,'d');grp('เรียงตาม',OD,'o');grp('ความยาว',LN,'l');ft.textContent='ตัวกรอง'+((S.d||S.o!=='relevance'||S.l)?' •':'')+(fl.hidden?' ▾':' ▴')}
+ft.onclick=function(){fl.hidden=!fl.hidden;flRender()};
+function runSearch(){
+tab('home');cat=-1;catsRender();ft.hidden=false;flRender();
+loadFeed(function(){return searchV(S.q,20,S)},'ผลการค้นหา: '+S.q+((S.d||S.o!=='relevance'||S.l)?' (กรองแล้ว)':''))}
+
+function getHist(){try{return JSON.parse(localStorage.getItem(HK))||[]}catch(e){return[]}}
+function setHist(a){try{localStorage.setItem(HK,JSON.stringify(a.slice(0,15)))}catch(e){}}
+function addHist(q){var a=getHist().filter(function(x){return x!==q});a.unshift(q);setHist(a)}
+var sg=document.createElement('div');sg.id='sg';sg.hidden=true;document.querySelector('.top').appendChild(sg);
+var bt=null;
+function sgRender(){
+var v=$('q').value.trim().toLowerCase();
+var a=getHist().filter(function(x){return !v||x.toLowerCase().indexOf(v)>-1});
+sg.innerHTML='';
+if(!a.length){sg.hidden=true;return}
+a.forEach(function(x){
+var r=document.createElement('div');r.className='sgr';
+var b=document.createElement('button');b.className='sgt';b.textContent=x;
+b.onclick=function(){$('q').value=x;sg.hidden=true;go()};
+var d=document.createElement('button');d.className='sgx';d.textContent='✕';d.setAttribute('aria-label','ลบ');
+d.onclick=function(){setHist(getHist().filter(function(y){return y!==x}));sgRender();$('q').focus()};
+r.appendChild(b);r.appendChild(d);sg.appendChild(r)});
+var c=document.createElement('button');c.className='lnk';c.textContent='ล้างประวัติทั้งหมด';
+c.onclick=function(){setHist([]);sg.hidden=true};
+sg.appendChild(c);sg.hidden=false}
+$('q').addEventListener('focus',function(){clearTimeout(bt);sgRender()});
+$('q').addEventListener('input',sgRender);
+$('q').addEventListener('blur',function(){bt=setTimeout(function(){sg.hidden=true},250)});
+
 load();render();catsRender();setCat(0);
 (function(){
 var p=new URLSearchParams(location.search);
@@ -225,7 +272,4 @@ var m=tx.match(/https?:\/\/\S+/),id=m&&vid(m[0]);
 if(id){var t=m[0].match(/[?&]t=(\d+)/);
 var ttl=p.get('title')||(p.get('text')||'').replace(/https?:\/\/\S+/g,'').trim();
 openMark(id,ttl,t?+t[1]:0)}
-try{history.replaceState(null,'',location.pathname)}catch(e){}
-})();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
-})();
+try
