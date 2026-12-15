@@ -51,6 +51,14 @@ body.mk #mk{display:block}body.mk .ctl,body.mk #pls{display:none}
 .go{width:100%;background:var(--rd);color:#fff;border-radius:28px;padding:14px;font-weight:600;font-size:18px;margin:12px 0 8px;min-height:56px}
 .go.end{background:#2ba640}
 .row{display:flex;gap:8px;justify-content:center;margin:6px 0}
+#ds{display:none;margin-top:10px;text-align:left}body.mk #ds{display:block}
+.ch{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--sf)}
+.cb{flex:1;text-align:left;min-width:0;padding:6px 0}
+.cb b{display:block;font-weight:500}
+.cb small{color:#3ea6ff;font-size:13px}
+.sv{background:var(--sf);border-radius:16px;padding:6px 12px;min-height:36px;white-space:nowrap}
+.dt{white-space:pre-wrap;word-break:break-word;font-size:14px;max-height:7.5em;overflow:hidden}
+.dt.open{max-height:none}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#f1f1f1;color:#0f0f0f;border-radius:10px;padding:10px 16px;z-index:30;max-width:90%;display:none}
 #dim{position:fixed;inset:0;background:#000;z-index:50;display:none;align-items:flex-end;justify-content:center;padding:24px;color:#222;font-size:12px;user-select:none;-webkit-user-select:none}
 #dim.show{display:flex}
@@ -78,6 +86,16 @@ body.mk #mk{display:block}body.mk .ctl,body.mk #pls{display:none}
 <button class="go" id="mkb">+ เริ่มตรงนี้</button>
 <div class="mu" id="mks"></div>
 <div class="row"><button class="chip" id="mkc">ยกเลิกจุดเริ่ม</button><button class="chip" id="mkd">เสร็จ กลับเพลย์ลิสต์</button></div>
+</section>
+
+<section id="ds">
+<div class="mu" id="dn"></div>
+<div id="dbody" hidden>
+<div class="lh" id="chh"><b>ช่วงเวลาในคำอธิบาย</b></div>
+<div id="chl"></div>
+<div class="lh"><b>คำอธิบาย</b><button class="lnk" id="dmore">ดูเพิ่มเติม</button></div>
+<div class="dt" id="dt"></div>
+</div>
 </section>
 
 <section id="res" hidden>
@@ -121,7 +139,7 @@ function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clear
 function ftitle(id,cb){fetch(YT+'/oembed?format=json&url='+encodeURIComponent(YT+'/watch?v='+id)).then(function(r){return r.json()}).then(function(d){if(d&&d.title)cb(d.title)}).catch(function(){})}
 
 function head(){
-if(mode==='mark'&&mk){$('title').textContent=mk.title||'กำลังโหลดชื่อคลิป...';$('meta').textContent='เลือกช่วงที่อยากเก็บ';return}
+if(mode==='mark'&&mk){$('title').textContent=mk.title||'กำลังโหลดชื่อคลิป...';$('meta').textContent=mk.info||'เลือกช่วงที่อยากเก็บ';return}
 var it=list[cur];
 $('title').textContent=it?(it.n||'คลิป '+(cur+1)):'ยังไม่ได้เลือกคลิป';
 $('meta').textContent=it?('คลิปที่ '+(cur+1)+' จาก '+list.length+' · '+rng(it)):'';
@@ -195,12 +213,56 @@ var b=$('mkb'),has=mk.s!==null;
 b.textContent=has?'+ จบตรงนี้':'+ เริ่มตรงนี้';b.className=has?'go end':'go';
 $('mks').textContent=has?('เริ่มที่ '+fmt(mk.s)+' · ดูต่อไปจนถึงจุดที่อยากจบ แล้วกด + อีกครั้ง'):'ดูไปจนถึงจุดที่อยากเริ่ม แล้วกด +';
 $('mkc').style.visibility=has?'visible':'hidden';head()}
+function getKey(){try{return localStorage.getItem(AK)||''}catch(e){return ''}}
+var TS='(?:\\d{1,2}:)?\\d{1,2}:\\d{2}';
+function ts2s(t){var p=t.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1]}
+function chapters(desc){
+var out=[],re=new RegExp('('+TS+')(?:\\s*[~\\-–—]\\s*('+TS+'))?');
+desc.split('\n').forEach(function(line){
+var m=line.match(re);if(!m)return;
+var l=line.slice(0,m.index).replace(/[\s:：\-–—•·\[\(]+$/,'').replace(/^[\s\-–—•·]+/,'').trim();
+if(!l)l=line.slice(m.index+m[0].length).replace(/^[\s:：\-–—~\]\)]+/,'').trim();
+var a=ts2s(m[1]),b=m[2]?ts2s(m[2]):null;if(b!==null&&b<=a)b=null;
+out.push({l:l,s:a,e:b})});
+out.forEach(function(c){if(c.e===null){var nx=null;out.forEach(function(o){if(o.s>c.s&&(nx===null||o.s<nx))nx=o.s});c.e=nx||0}});
+return out}
+function jump(t){post({event:'command',func:'seekTo',args:[t,true]});post({event:'command',func:'playVideo',args:''});curT=t;$('now').textContent=fmt(t)}
+function saveCh(c){
+var it={id:mk.id,n:(c.l?c.l+' – ':'')+(mk.title||''),s:c.s,e:c.e};
+list.push(it);save();render();
+toast('บันทึก '+(c.l||'ช่วง')+' '+fmt(c.s)+' – '+(c.e?fmt(c.e):'จบคลิป')+' แล้ว')}
+function details(id){
+fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id='+id+'&key='+encodeURIComponent(getKey()))
+.then(function(r){return r.json()}).then(function(d){
+if(!mk||mk.id!==id)return;
+if(d.error){$('dn').textContent='ดึงข้อมูลคลิปไม่ได้: '+(d.error.message||'ตรวจ API key');return}
+var v=d.items&&d.items[0];if(!v){$('dn').textContent='ไม่พบข้อมูลคลิป';return}
+var sn=v.snippet,st=v.statistics||{},nf=new Intl.NumberFormat('th-TH',{notation:'compact'});
+mk.title=sn.title;
+mk.info=sn.channelTitle+(st.viewCount?' · ดู '+nf.format(+st.viewCount)+' ครั้ง':'')+(st.likeCount?' · ถูกใจ '+nf.format(+st.likeCount):'')+' · '+new Date(sn.publishedAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+head();
+var cl=$('chl');cl.innerHTML='';var cs=chapters(sn.description||'');
+$('chh').hidden=!cs.length;
+cs.forEach(function(c,i){
+var row=document.createElement('div');row.className='ch';
+var b=document.createElement('button');b.className='cb';b.innerHTML='<b></b><small></small>';
+b.firstChild.textContent=c.l||('ช่วงที่ '+(i+1));
+b.lastChild.textContent=fmt(c.s)+' – '+(c.e?fmt(c.e):'จบคลิป')+' · แตะเพื่อไปที่เวลานี้';
+b.onclick=function(){jump(c.s)};
+var sv=document.createElement('button');sv.className='sv';sv.textContent='+ เก็บ';sv.onclick=function(){saveCh(c)};
+row.appendChild(b);row.appendChild(sv);cl.appendChild(row)});
+$('dt').textContent=sn.description||'';$('dt').className='dt';$('dmore').textContent='ดูเพิ่มเติม';
+$('dbody').hidden=false;
+}).catch(function(){if(mk&&mk.id===id)$('dn').textContent='ต่ออินเทอร์เน็ตไม่ได้'})}
+$('dmore').onclick=function(){var o=$('dt').classList.toggle('open');this.textContent=o?'ย่อ':'ดูเพิ่มเติม'};
 function openMark(id,title,start){
 mode='mark';cur=-1;tok++;var my=tok;clearTimeout(fb);clearTimeout(hint);paused=false;
 mk={id:id,title:title||'',s:null};curT=start||0;$('now').textContent=fmt(curT);
 document.body.classList.add('mk');$('res').hidden=true;
 embed(id,'start='+(start||0),my);updMk();render();window.scrollTo(0,0);
-if(!title)ftitle(id,function(t){if(mk&&mk.id===id){mk.title=t;head()}});
+$('dbody').hidden=true;$('dn').textContent='';
+if(getKey())details(id);
+else{if(!title)ftitle(id,function(t){if(mk&&mk.id===id){mk.title=t;head()}});$('dn').textContent='ใส่ API key (ปุ่ม ตั้งค่าค้นหา) เพื่อดูคำอธิบายและกดเวลาข้ามไปช่วงที่ต้องการได้'}
 }
 $('mkb').onclick=function(){
 var t=Math.floor(curT);
